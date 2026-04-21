@@ -1,7 +1,20 @@
 function main()
     import symphonyui.app.*;
     import symphonyui.infra.*;
-    
+
+    % The MATLAB javacomponent function is deprecated but still functional in
+    % R2024b. Silence the chatty warnings that appbox.BusyView/Label emit.
+    suppressLegacyWarnings();
+
+    % Symphony's acquisition stack requires the Symphony.Core .NET Framework
+    % assemblies, which only load on Windows MATLAB. On macOS/Linux we can
+    % still provide offline H5 data analysis, so route the user there instead
+    % of crashing partway through the normal startup.
+    if ~ispc
+        runOfflineMode();
+        return;
+    end
+
     uix.tracking('off');
 
     busy = appbox.BusyPresenter('Starting...');
@@ -61,6 +74,35 @@ function main()
     end
 
     presenter.go();
+end
+
+function suppressLegacyWarnings()
+    warning('off', 'MATLAB:ui:javacomponent:FunctionToBeRemoved');
+    warning('off', 'MATLAB:ui:javaframe:PropertyToBeRemoved');
+    warning('off', 'MATLAB:ui:javaframe:MethodToBeRemoved');
+    warning('off', 'MATLAB:ui:javacomponent:JavaComponentToBeRemoved');
+end
+
+function runOfflineMode()
+    fprintf(['\n' ...
+        '=== Symphony offline mode (macOS/Linux) ===\n' ...
+        'Symphony''s acquisition stack depends on .NET Framework assemblies\n' ...
+        'that only load on Windows MATLAB. The full Data Manager UI is not\n' ...
+        'available on this platform.\n\n' ...
+        'To analyze existing Symphony .h5 files on macOS/Linux, use the\n' ...
+        'pure-MATLAB offline analyzer:\n\n' ...
+        '    >> data = symphonyui.analysis.loadH5(''/path/to/experiment.h5'');\n' ...
+        '    >> symphonyui.analysis.browseH5(''/path/to/experiment.h5'');\n\n' ...
+        'Or from the repo root:\n\n' ...
+        '    >> analyze(''/path/to/experiment.h5'')\n\n' ...
+        'Launching the file browser now.\n' ...
+        '============================================\n\n']);
+
+    try
+        symphonyui.analysis.browseH5();
+    catch x
+        warning('Failed to launch offline browser: %s', x.message);
+    end
 end
 
 function addDotNetAssemblies(asms)
